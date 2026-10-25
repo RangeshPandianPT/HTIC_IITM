@@ -1,0 +1,30 @@
+# ==============================================================================
+# D-FINE Artery Detection - Unified Project Dependencies
+# ==============================================================================
+
+# --- Deep Learning Core ---
+torch>=2.0.1
+torchvision>=0.15.2
+
+# --- D-FINE Architecture & Training Core ---
+faster-coco-eval>=1.6.6
+pyyaml>=6.0
+tensorboard>=2.14.0
+scipy>=1.10.0
+calflops>=0.3.0
+transformers>=4.30.0
+loguru>=0.7.0
+
+# --- Scientific Computing & Computer Vision ---
+numpy>=1.23.0
+pandas>=1.5.0
+pillow>=9.4.0
+opencv-python>=4.7.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# --- PDF Report Generation & Research Documentation ---
+reportlab>=3.6.0
+
+# --- Interactive Web Application (Artery Detection Studio) ---
+streamlit>=1.30.0
