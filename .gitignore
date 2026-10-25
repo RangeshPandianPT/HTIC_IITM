@@ -1,0 +1,111 @@
+# ==============================================================================
+# D-FINE Artery Detection - Production .gitignore
+# ==============================================================================
+
+# --- Python & Bytecode ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- Virtual Environments & Environment Files ---
+.venv/
+venv/
+ENV/
+env/
+env.bak/
+venv.bak/
+*.env
+.env
+.env.*
+
+# --- IDEs, Editors & OS Clutter ---
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# --- Jupyter Notebook Checkpoints ---
+.ipynb_checkpoints/
+*-checkpoint.ipynb
+
+# --- Large Datasets & Archives (Strictly Excluded) ---
+# Raw medical ultrasound images and private labels must never be committed to Git
+images/
+txt_labels/
+json_labels/
+xml_labels/
+annotations/
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.rar
+*.7z
+images.zip
+txt_labels.zip
+htic_coco_dataset.zip
+
+# Retain dataset template and documentation in docs/
+!docs/dataset_annotation_template_sample.csv
+
+# --- Model Checkpoints, Weights & Large Artifacts ---
+# PyTorch weights (>50MB) exceed GitHub limits; distribute via releases/drive
+*.pth
+*.pt
+*.ckpt
+*.bin
+*.onnx
+*.engine
+*.tflite
+weight/
+Output/
+output/
+checkpoint_history/
+D-FINE/output/
+D-FINE/weight/
+
+# --- Training Runs, Logs & TensorBoard ---
+*.log
+runs/
+wandb/
+.tensorboard/
+
+# --- Quarantine & Cleanup Review Folder ---
+_cleanup_review/
+
+# --- Safe Inclusions (Explicitly Tracked) ---
+# Ensure essential configs, reports, notebooks, scripts, and tests remain tracked
+!configs/
+!scripts/
+!notebooks/
+!docs/
+!docs/reports/*.pdf
+!docs/reports/*.csv
+!docs/reports/*.md
+!artery-detection-ui/
+!tests/
