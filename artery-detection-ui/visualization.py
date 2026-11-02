@@ -2,12 +2,13 @@
 Medical Image Visualization and Annotation Module
 ==================================================
 Provides professional, high-contrast bounding box rendering, coordinate clipping,
-and export serialization for ultrasound artery detections.
+multi-style overlays (HUD reticles, translucent lumen wash, surgical crosshairs),
+ROI vessel cropping, and export serialization for ultrasound artery detections.
 """
 
 import io
 import json
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 from PIL import Image, ImageColor, ImageDraw, ImageFont
@@ -19,9 +20,10 @@ from inference import DetectionResult
 COLOR_PRESETS = {
     "Clinical Cyan": "#00E5FF",      # Maximum visibility across hyperechoic and hypoechoic tissue
     "Medical Teal": "#0EA5E9",      # Sleek modern clinical accent
-    "Warning Amber": "#F59E0B",     # High-contrast warm highlight
-    "Emerald Green": "#10B981",     # Standard positive detection
-    "Signal Coral": "#F43F5E",      # High-urgency alert
+    "Electric Lime": "#10B981",     # High-contrast green positive indicator
+    "Amber Alert": "#F59E0B",       # High-visibility warm highlight
+    "Surgical Rose": "#F43F5E",     # High-urgency arterial contrast
+    "Vivid Violet": "#A855F7",      # Distinct non-interfering spectrum
 }
 
 
@@ -57,6 +59,9 @@ def annotate_image(
     color_hex: str = "#00E5FF",
     show_labels: bool = True,
     show_scores: bool = True,
+    box_style: str = "Clinical HUD",
+    fill_opacity: float = 0.15,
+    show_calipers: bool = False,
 ) -> Image.Image:
     """
     Renders predicted artery bounding boxes onto a copy of the original resolution image.
@@ -68,26 +73,43 @@ def annotate_image(
         color_hex: Primary stroke color for the bounding boxes.
         show_labels: Whether to render the class name badge.
         show_scores: Whether to include the confidence probability in the badge.
+        box_style: Visualization HUD style ('Clinical HUD', 'Classic Solid', 'Surgical Target').
+        fill_opacity: Opacity (0.0 to 0.4) for translucent vessel lumen tint.
+        show_calipers: Whether to display pixel dimension measurements below box.
 
     Returns:
         New PIL Image annotated with detected artery regions.
     """
-    # Create an RGB copy preserving the original resolution and aspect ratio
     annotated = original_image.convert("RGB").copy()
     if result.count == 0:
         return annotated
 
-    draw = ImageDraw.Draw(annotated)
     w, h = annotated.size
     primary_rgb = hex_to_rgb(color_hex)
-    dark_shadow_rgb = (10, 15, 25)  # Dark contrast underlay
+    dark_shadow_rgb = (10, 15, 25)
+
+    # Optional translucent lumen fill overlay
+    if fill_opacity > 0.01:
+        overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        overlay_draw = ImageDraw.Draw(overlay)
+        alpha_val = int(max(0.0, min(0.6, fill_opacity)) * 255)
+        for box in result.boxes:
+            bx1 = max(0.0, min(float(w), box[0]))
+            by1 = max(0.0, min(float(h), box[1]))
+            bx2 = max(0.0, min(float(w), box[2]))
+            by2 = max(0.0, min(float(h), box[3]))
+            if bx2 > bx1 and by2 > by1:
+                overlay_draw.rectangle([bx1, by1, bx2, by2], fill=(*primary_rgb, alpha_val))
+        annotated = Image.alpha_composite(annotated.convert("RGBA"), overlay).convert("RGB")
+
+    draw = ImageDraw.Draw(annotated)
 
     # Font sizing proportional to image resolution
     font_size = max(11, min(24, int(max(w, h) * 0.022)))
     font = get_default_font(font_size)
+    caliper_font = get_default_font(max(9, font_size - 3))
 
     for i, (box, score, class_name) in enumerate(zip(result.boxes, result.scores, result.class_names)):
-        # Clip bounding box coordinates to image boundaries
         x1 = max(0.0, min(float(w), box[0]))
         y1 = max(0.0, min(float(h), box[1]))
         x2 = max(0.0, min(float(w), box[2]))
@@ -96,13 +118,42 @@ def annotate_image(
         if x2 <= x1 or y2 <= y1:
             continue
 
-        # Draw a 1px dark shadow outline first to ensure contrast on bright ultrasound speckle
+        bw = x2 - x1
+        bh = y2 - y1
+
+        # Base contrast shadow and bounding box
         shadow_width = line_width + 2
         draw.rectangle([x1 - 1, y1 - 1, x2 + 1, y2 + 1], outline=dark_shadow_rgb, width=shadow_width)
-        # Draw the primary vibrant color bounding box
         draw.rectangle([x1, y1, x2, y2], outline=primary_rgb, width=line_width)
 
-        # Construct label badge text
+        # Style-specific reticles
+        if box_style == "Clinical HUD":
+            # Corner HUD brackets for medical workstation appearance
+            bracket_len = max(6.0, min(20.0, min(bw, bh) * 0.28))
+            b_width = line_width + 2
+            # Top-Left
+            draw.line([(x1, y1), (x1 + bracket_len, y1)], fill=primary_rgb, width=b_width)
+            draw.line([(x1, y1), (x1, y1 + bracket_len)], fill=primary_rgb, width=b_width)
+            # Top-Right
+            draw.line([(x2, y1), (x2 - bracket_len, y1)], fill=primary_rgb, width=b_width)
+            draw.line([(x2, y1), (x2, y1 + bracket_len)], fill=primary_rgb, width=b_width)
+            # Bottom-Left
+            draw.line([(x1, y2), (x1 + bracket_len, y2)], fill=primary_rgb, width=b_width)
+            draw.line([(x1, y2), (x1, y2 - bracket_len)], fill=primary_rgb, width=b_width)
+            # Bottom-Right
+            draw.line([(x2, y2), (x2 - bracket_len, y2)], fill=primary_rgb, width=b_width)
+            draw.line([(x2, y2), (x2, y2 - bracket_len)], fill=primary_rgb, width=b_width)
+
+        elif box_style == "Surgical Target":
+            # Centroid crosshairs for puncture/biopsy guidance
+            cx = (x1 + x2) / 2.0
+            cy = (y1 + y2) / 2.0
+            ch_len = max(4.0, min(12.0, min(bw, bh) * 0.18))
+            draw.line([(cx - ch_len, cy), (cx + ch_len, cy)], fill=(255, 255, 255), width=2)
+            draw.line([(cx, cy - ch_len), (cx, cy + ch_len)], fill=(255, 255, 255), width=2)
+            draw.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=primary_rgb)
+
+        # Badge text
         label_parts = []
         if show_labels:
             label_parts.append(class_name)
@@ -110,7 +161,6 @@ def annotate_image(
             label_parts.append(f"{score:.2f}")
         badge_text = " ".join(label_parts) if label_parts else f"#{i+1}"
 
-        # Calculate text bounding dimensions
         try:
             bbox = font.getbbox(badge_text)
             text_w = bbox[2] - bbox[0]
@@ -118,25 +168,76 @@ def annotate_image(
         except AttributeError:
             text_w, text_h = draw.textsize(badge_text, font=font)
 
-        padding_x = 6
+        padding_x = 7
         padding_y = 3
         badge_w = text_w + padding_x * 2
         badge_h = text_h + padding_y * 2
 
-        # Position badge above the box if room permits, otherwise inside
         badge_y1 = y1 - badge_h if y1 >= badge_h else y1
         badge_y2 = badge_y1 + badge_h
         badge_x1 = x1
         badge_x2 = min(float(w), x1 + badge_w)
 
-        # Draw filled badge background with dark drop shadow
+        # High-contrast filled badge
         draw.rectangle([badge_x1, badge_y1, badge_x2, badge_y2], fill=primary_rgb)
-        # Draw contrast text (dark navy text on bright teal badge)
-        text_x = badge_x1 + padding_x
-        text_y = badge_y1 + padding_y - 1
-        draw.text((text_x, text_y), badge_text, fill=(10, 20, 40), font=font)
+        draw.rectangle([badge_x1, badge_y1, badge_x2, badge_y2], outline=dark_shadow_rgb, width=1)
+        draw.text((badge_x1 + padding_x, badge_y1 + padding_y - 1), badge_text, fill=(10, 20, 35), font=font)
+
+        # Optional caliper measurements below the box
+        if show_calipers:
+            caliper_text = f"{bw:.0f} × {bh:.0f} px"
+            try:
+                c_bbox = caliper_font.getbbox(caliper_text)
+                cw = c_bbox[2] - c_bbox[0]
+                ch = c_bbox[3] - c_bbox[1]
+            except AttributeError:
+                cw, ch = draw.textsize(caliper_text, font=caliper_font)
+            
+            c_y1 = y2 + 2 if (y2 + ch + 6) <= h else y2 - ch - 4
+            draw.rectangle([x1, c_y1, x1 + cw + 8, c_y1 + ch + 4], fill=(15, 23, 42))
+            draw.text((x1 + 4, c_y1 + 1), caliper_text, fill=(241, 245, 249), font=caliper_font)
 
     return annotated
+
+
+def crop_detections(
+    original_image: Image.Image,
+    result: DetectionResult,
+    padding: int = 14,
+) -> List[Dict[str, Any]]:
+    """
+    Extracts individual cropped vessel patches with padding for high-magnification ROI inspection.
+    """
+    crops = []
+    w, h = original_image.size
+    for i, (box, score, class_name) in enumerate(zip(result.boxes, result.scores, result.class_names), start=1):
+        x1, y1, x2, y2 = box
+        cx1 = max(0, int(x1 - padding))
+        cy1 = max(0, int(y1 - padding))
+        cx2 = min(w, int(x2 + padding))
+        cy2 = min(h, int(y2 + padding))
+
+        cropped_img = original_image.crop((cx1, cy1, cx2, cy2))
+        bw = round(x2 - x1, 1)
+        bh = round(y2 - y1, 1)
+        area = round(bw * bh, 1)
+        aspect = round(bw / max(1.0, bh), 2)
+        morphology = "Circular / Transverse" if 0.75 <= aspect <= 1.35 else "Elongated / Longitudinal"
+
+        crops.append({
+            "index": i,
+            "image": cropped_img,
+            "score": score,
+            "class_name": class_name,
+            "width": bw,
+            "height": bh,
+            "area": area,
+            "aspect_ratio": aspect,
+            "morphology": morphology,
+            "crop_bbox": (cx1, cy1, cx2, cy2),
+            "orig_bbox": (round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)),
+        })
+    return crops
 
 
 def to_png_bytes(image: Image.Image) -> bytes:
@@ -148,11 +249,15 @@ def to_png_bytes(image: Image.Image) -> bytes:
 
 def to_dataframe(result: DetectionResult) -> pd.DataFrame:
     """
-    Transforms detection results into a clean tabular pandas DataFrame.
+    Transforms detection results into a clean tabular pandas DataFrame with clinical metrics.
     """
     if result.count == 0:
         return pd.DataFrame(
-            columns=["Index", "Class", "Confidence", "x_min (px)", "y_min (px)", "x_max (px)", "y_max (px)", "Width (px)", "Height (px)"]
+            columns=[
+                "Index", "Class", "Confidence", "x_min (px)", "y_min (px)",
+                "x_max (px)", "y_max (px)", "Width (px)", "Height (px)",
+                "Area (px²)", "Aspect Ratio", "Morphology"
+            ]
         )
 
     records = []
@@ -160,6 +265,9 @@ def to_dataframe(result: DetectionResult) -> pd.DataFrame:
         x1, y1, x2, y2 = box
         bw = round(x2 - x1, 2)
         bh = round(y2 - y1, 2)
+        area = round(bw * bh, 2)
+        aspect = round(bw / max(0.1, bh), 2)
+        morphology = "Transverse / Oval" if 0.70 <= aspect <= 1.40 else "Longitudinal / Elongated"
         records.append({
             "Index": i,
             "Class": class_name,
@@ -170,6 +278,9 @@ def to_dataframe(result: DetectionResult) -> pd.DataFrame:
             "y_max (px)": y2,
             "Width (px)": bw,
             "Height (px)": bh,
+            "Area (px²)": area,
+            "Aspect Ratio": aspect,
+            "Morphology": morphology,
         })
     return pd.DataFrame(records)
 
@@ -198,6 +309,8 @@ def to_json_str(result: DetectionResult) -> str:
                 "bbox_xyxy": box,
                 "width": round(box[2] - box[0], 2),
                 "height": round(box[3] - box[1], 2),
+                "area_px2": round((box[2] - box[0]) * (box[3] - box[1]), 2),
+                "aspect_ratio": round((box[2] - box[0]) / max(0.1, (box[3] - box[1])), 2),
             }
             for i, (box, score, label, class_name) in enumerate(
                 zip(result.boxes, result.scores, result.labels, result.class_names)
@@ -205,3 +318,157 @@ def to_json_str(result: DetectionResult) -> str:
         ]
     }
     return json.dumps(data, indent=2)
+
+
+def generate_clinical_html_report(
+    image_name: str,
+    image_size: Tuple[int, int],
+    result: DetectionResult,
+    checkpoint_name: str,
+) -> str:
+    """
+    Generates a sleek, printable medical diagnostic report in HTML format.
+    """
+    status_color = "#16A34A" if result.count > 0 else "#DC2626"
+    status_text = f"{result.count} Artery Structure(s) Localized" if result.count > 0 else "No Arteries Identified"
+    
+    rows_html = ""
+    for i, (box, score) in enumerate(zip(result.boxes, result.scores), start=1):
+        bw = box[2] - box[0]
+        bh = box[3] - box[1]
+        area = bw * bh
+        aspect = bw / max(0.1, bh)
+        rows_html += f"""
+        <tr>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0;">#{i}</td>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0; font-weight: 600; color: #0284C7;">{score*100:.1f}%</td>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0;">[{box[0]:.1f}, {box[1]:.1f}, {box[2]:.1f}, {box[3]:.1f}]</td>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0;">{bw:.1f} × {bh:.1f} px</td>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0;">{area:.0f} px²</td>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0;">{aspect:.2f}</td>
+        </tr>
+        """
+
+    html = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Vascular AI Clinical Report - {image_name}</title>
+<style>
+    body {{
+        font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+        color: #1E293B;
+        background: #F8FAFC;
+        margin: 0;
+        padding: 30px;
+    }}
+    .report-card {{
+        max-width: 850px;
+        margin: 0 auto;
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        padding: 32px;
+    }}
+    .header {{
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid #0EA5E9;
+        padding-bottom: 16px;
+        margin-bottom: 24px;
+    }}
+    .title {{
+        font-size: 24px;
+        font-weight: 700;
+        color: #0F172A;
+    }}
+    .meta-grid {{
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+        margin-bottom: 24px;
+        background: #F1F5F9;
+        padding: 16px;
+        border-radius: 8px;
+        font-size: 14px;
+    }}
+    .badge {{
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 6px;
+        font-weight: 600;
+        font-size: 13px;
+    }}
+    table {{
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 16px;
+        font-size: 14px;
+    }}
+    th {{
+        background: #F8FAFC;
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 2px solid #CBD5E1;
+        font-weight: 600;
+        color: #475569;
+    }}
+    .disclaimer {{
+        margin-top: 30px;
+        padding: 12px 16px;
+        background: #FFFBEB;
+        border-left: 4px solid #F59E0B;
+        font-size: 12px;
+        color: #78350F;
+        border-radius: 0 6px 6px 0;
+    }}
+</style>
+</head>
+<body>
+<div class="report-card">
+    <div class="header">
+        <div>
+            <div class="title">🩺 Ultrasound Vascular Localization Report</div>
+            <div style="font-size: 13px; color: #64748B; margin-top: 4px;">Powered by D-FINE Nano HGNetv2-B0 Deep Learning Model</div>
+        </div>
+        <div>
+            <span class="badge" style="background: #E0F2FE; color: #0369A1;">CONFIDENTIAL MEDICAL AI</span>
+        </div>
+    </div>
+
+    <div class="meta-grid">
+        <div><strong>Source Frame:</strong> {image_name}</div>
+        <div><strong>Image Resolution:</strong> {image_size[0]} × {image_size[1]} px</div>
+        <div><strong>Model Checkpoint:</strong> {checkpoint_name}</div>
+        <div><strong>Inference Latency:</strong> {result.latency_ms:.1f} ms ({result.device_used.upper()})</div>
+        <div><strong>Confidence Threshold:</strong> {result.threshold_applied * 100:.0f}%</div>
+        <div><strong>Diagnostic Status:</strong> <span style="color: {status_color}; font-weight: 600;">{status_text}</span></div>
+    </div>
+
+    <h3 style="margin-top: 24px; font-size: 17px; color: #0F172A;">Quantitative Detection Summary</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Vessel #</th>
+                <th>Confidence</th>
+                <th>Bounding Coordinates [x1, y1, x2, y2]</th>
+                <th>Dimensions</th>
+                <th>Lumen Area</th>
+                <th>Aspect Ratio</th>
+            </tr>
+        </thead>
+        <tbody>
+            {rows_html if rows_html else '<tr><td colspan="6" style="padding: 16px; text-align: center; color: #94A3B8;">No arterial structures detected above threshold</td></tr>'}
+        </tbody>
+    </table>
+
+    <div class="disclaimer">
+        <strong>⚠️ Prototype Notice:</strong> Model predictions for research and verification purposes only. Not intended for direct diagnostic decisions or surgical navigation without qualified clinician validation.
+    </div>
+</div>
+</body>
+</html>
+"""
+    return html
