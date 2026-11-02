@@ -127,3 +127,16 @@ d:/HTIC/artery-detection-ui/
 3. **Visualization & Boundary Test**: Verification of bounding box clipping and annotation quality on diverse image aspect ratios.
 4. **Graceful Failure Validation**: Testing app behavior when checkpoint is intentionally unlinked or image file is corrupt.
 5. **Streamlit Dry-Run**: Launch validation with headless check.
+
+---
+
+## 5. Phase 2: Professional Medical UI/UX Workstation Enhancement
+
+1. **Medical Glassmorphism Design System**: Modern dark slate gradient hero banner, pulsing live inference telemetry badge (`● LIVE INFERENCE ENGINE`), and responsive typography with Google Fonts (*Plus Jakarta Sans* & *JetBrains Mono*).
+2. **Multi-Style HUD Overlays**: `Clinical HUD` (corner brackets + translucent lumen wash), `Surgical Target` (crosshair centroid), and `Classic Solid` with real-time caliper measurements ($W \times H\text{ px}$).
+3. **Multi-View Analysis Workspace**:
+   - Tab 1: Visual Comparison & Overlay (Side-by-side, Full focus, Raw).
+   - Tab 2: Vessel Lumen Inspector (ROI Gallery with high-magnification cropped vessel patches).
+   - Tab 3: Quantitative Vascular Analytics (interactive Plotly charts and structured caliper metrics).
+   - Tab 4: PACS Interoperability & Clinical Report (Printable diagnostic HTML summary + PNG/CSV/JSON exports).
+4. **Automated Test Suite Expansion**: Comprehensive 5-part verification suite covering telemetry, missing checkpoints, boundary clipping, zero detections, and ROI lumen patch extraction.

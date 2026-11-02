@@ -1,21 +1,24 @@
-# Artery Detection Studio: D-FINE Nano Ultrasound Analysis
+# Artery Detection Studio: Professional Medical AI Workstation
 
-An AI-assisted medical imaging research dashboard built with **Streamlit** and **PyTorch**, designed for localizing arterial boundaries in ultrasound B-mode and strip images using a custom-trained **D-FINE Nano** object detection model.
+A clinical research dashboard built with **Streamlit** and **PyTorch**, designed for real-time ultrasound arterial boundary localization, lumen morphology quantification, and PACS-ready diagnostic reporting using a custom-trained **D-FINE Nano** object detection model (HGNetv2-B0 backbone).
 
 ---
 
-## 🌟 Key Features
+## 🌟 Key Capabilities & UI Highlights
 
-- **Trained D-FINE Nano Architecture**: Utilizes HGNetv2-B0 backbone trained on patient-split ultrasound datasets.
-- **Sub-Second Real-Time Inference**: Accelerated GPU execution (~30–50 ms on NVIDIA RTX) with automatic CPU fallback.
-- **Strict Boundary Integrity**: Bounding box coordinates are mapped directly to original image dimensions with boundary clipping.
-- **Clean Medical-AI Interface**: High-contrast annotation overlays (Clinical Cyan, Medical Teal, Amber) designed specifically for ultrasound speckle visibility.
-- **Side-by-Side Visual Comparison**: Synchronous rendering of original ultrasound frames alongside detection overlays.
-- **Quantitative Metrics & Export Center**: Real-time display of detection counts, confidence metrics, and latency, with one-click exports for:
-  - Annotated Images (PNG)
-  - Bounding Box Coordinates (CSV)
-  - Structured Metadata (JSON) for PACS/DICOM research integration.
-- **Quick Demo Mode**: Built-in sample selector loaded directly from the validation dataset for instant verification without manual file uploads.
+- **Clinical Glassmorphism Design System**: Modern medical workstation theme featuring deep slate tones, polished typography (`Plus Jakarta Sans`, `JetBrains Mono`), animated live inference telemetry pulse, and interactive hover cards.
+- **Trained D-FINE Nano Architecture**: Utilizes HGNetv2-B0 backbone trained on patient-split ultrasound datasets (`best_stg1.pth`, 24.7 MB).
+- **Sub-Second Real-Time Inference**: Hardware-accelerated GPU execution on NVIDIA CUDA with automatic CPU fallback.
+- **Multi-Style Overlay & HUD Renderer**:
+  - `Clinical HUD`: Corner reticle brackets with adjustable translucent vessel lumen wash (0–40% opacity).
+  - `Surgical Target`: Centroid precision crosshairs (`+`) designed for puncture and biopsy guidance.
+  - `Classic Solid`: High-contrast solid stroke borders with contrast drop-shadow.
+- **Multi-View Visual Inspection Workspace**:
+  - **Tab 1: Visual Comparison & Overlay**: Side-by-side dual view, full focus annotated view, and raw B-mode ultrasound.
+  - **Tab 2: Vessel Lumen Inspector (ROI Gallery)**: Extracts high-magnification cropped patches of each detected artery with measurements (width, height, area, aspect ratio, and morphological classification).
+  - **Tab 3: Quantitative Vascular Analytics**: Interactive Plotly charts (confidence score distribution, caliper width vs. height scatter) and sortable data tables.
+  - **Tab 4: Clinical Report & PACS Archival**: Printable diagnostic HTML case report preview, plus one-click exports for PNG, CSV, JSON, and HTML.
+- **Interactive Patient Cohort Selector**: Instant one-click testing of curated validation patient ultrasound frames without requiring manual uploads.
 
 ---
 
@@ -25,12 +28,13 @@ An AI-assisted medical imaging research dashboard built with **Streamlit** and *
 d:/HTIC/artery-detection-ui/
 ├── app.py                  # Main Streamlit application and reactive state management
 ├── inference.py            # Decoupled D-FINE Nano PyTorch model loader and inference engine
-├── visualization.py        # High-contrast annotation, coordinate clipping, and export serializers
+├── visualization.py        # High-contrast annotation, HUD reticles, ROI crops, and export serializers
+├── test_suite.py           # Comprehensive 5-part automated test suite (100% green)
 ├── requirements.txt        # Runtime dependencies
 ├── IMPLEMENTATION_PLAN.md  # Detailed architecture and verification blueprint
 ├── README.md               # Documentation and quickstart guide
 └── .streamlit/
-    └── config.toml         # Clinical light theme (navy typography, teal accents)
+    └── config.toml         # Clinical UI theme settings
 ```
 
 ---
@@ -50,12 +54,6 @@ pip install -r requirements.txt
 Run the application directly via Streamlit:
 
 ```bash
-streamlit run app.py
-```
-
-Or from the workspace root:
-
-```bash
 streamlit run d:\HTIC\artery-detection-ui\app.py
 ```
 
@@ -70,27 +68,14 @@ By default, the application automatically searches for and loads:
 - **Primary Checkpoint**: `d:/HTIC/Output/dfine_hgnetv2_n_patient_split/best_stg1.pth` (Stage 1 Best EMA Weights)
 - **Fallback Checkpoint**: `d:/HTIC/Output/dfine_hgnetv2_n_patient_split/last.pth` (Final Epoch 10 Weights)
 
-You can override these paths using environment variables or directly inside the application's sidebar:
-```bash
-set DFINE_CONFIG=path/to/custom_config.yml
-set DFINE_CHECKPOINT=path/to/custom_weights.pth
-streamlit run app.py
-```
-
 ---
 
-## 🧪 Verification & Standalone Testing
+## 🧪 Verification & Automated Test Suite
 
-You can run automated smoke tests on the inference and visualization modules independently of the UI:
+Run the full automated test suite covering telemetry, missing weights handling, coordinate clipping, zero-detections, ROI lumen cropping, and HTML clinical report generation:
 
 ```bash
-python -c "
-import sys; sys.path.insert(0, '.');
-from inference import ArteryDetector;
-detector = ArteryDetector();
-detector.load();
-print('Model successfully loaded on:', detector.device_str)
-"
+python d:\HTIC\artery-detection-ui\test_suite.py
 ```
 
 ---
@@ -98,4 +83,4 @@ print('Model successfully loaded on:', detector.device_str)
 ## ⚠️ Medical Research Prototype Disclaimer
 
 > **Research Prototype Only**  
-> Artery detections generated by this application are model predictions and require expert clinical verification. This application is designed solely for research, testing, and validation purposes and is not approved or intended for clinical diagnosis, surgical navigation, or direct patient care.
+> This application is developed strictly for research, benchmarking, and demonstration purposes. Model predictions are probabilistic and must be verified by a certified medical imaging professional or radiologist. It is not cleared for clinical diagnosis, patient triage, or direct interventional procedures.
