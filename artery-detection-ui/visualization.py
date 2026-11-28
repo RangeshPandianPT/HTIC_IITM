@@ -3,7 +3,8 @@ Medical Image Visualization and Annotation Module
 ==================================================
 Provides professional, high-contrast bounding box rendering, coordinate clipping,
 multi-style overlays (HUD reticles, translucent lumen wash, surgical crosshairs),
-ROI vessel cropping, and export serialization for ultrasound artery detections.
+ROI vessel cropping, spatial caliper millimeter scaling, waveform plotting,
+and export serialization for ultrasound artery detections.
 """
 
 import io
@@ -14,6 +15,13 @@ import pandas as pd
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from inference import DetectionResult
+
+# Optional Plotly for waveform charts
+try:
+    import plotly.graph_objects as go
+    HAS_PLOTLY = True
+except ImportError:
+    HAS_PLOTLY = False
 
 
 # Professional medical imaging color options
@@ -62,6 +70,7 @@ def annotate_image(
     box_style: str = "Clinical HUD",
     fill_opacity: float = 0.15,
     show_calipers: bool = False,
+    mm_per_pixel: Optional[float] = None,
 ) -> Image.Image:
     """
     Renders predicted artery bounding boxes onto a copy of the original resolution image.
@@ -75,7 +84,8 @@ def annotate_image(
         show_scores: Whether to include the confidence probability in the badge.
         box_style: Visualization HUD style ('Clinical HUD', 'Classic Solid', 'Surgical Target').
         fill_opacity: Opacity (0.0 to 0.4) for translucent vessel lumen tint.
-        show_calipers: Whether to display pixel dimension measurements below box.
+        show_calipers: Whether to display pixel / mm dimension measurements below box.
+        mm_per_pixel: Optional spatial scale factor to display true anatomical millimeters.
 
     Returns:
         New PIL Image annotated with detected artery regions.
@@ -128,7 +138,6 @@ def annotate_image(
 
         # Style-specific reticles
         if box_style == "Clinical HUD":
-            # Corner HUD brackets for medical workstation appearance
             bracket_len = max(6.0, min(20.0, min(bw, bh) * 0.28))
             b_width = line_width + 2
             # Top-Left
@@ -136,7 +145,7 @@ def annotate_image(
             draw.line([(x1, y1), (x1, y1 + bracket_len)], fill=primary_rgb, width=b_width)
             # Top-Right
             draw.line([(x2, y1), (x2 - bracket_len, y1)], fill=primary_rgb, width=b_width)
-            draw.line([(x2, y1), (x2, y1 + bracket_len)], fill=primary_rgb, width=b_width)
+            draw.line([(x2, y1), (x2 - bracket_len, y1)], fill=primary_rgb, width=b_width)
             # Bottom-Left
             draw.line([(x1, y2), (x1 + bracket_len, y2)], fill=primary_rgb, width=b_width)
             draw.line([(x1, y2), (x1, y2 - bracket_len)], fill=primary_rgb, width=b_width)
@@ -145,7 +154,6 @@ def annotate_image(
             draw.line([(x2, y2), (x2, y2 - bracket_len)], fill=primary_rgb, width=b_width)
 
         elif box_style == "Surgical Target":
-            # Centroid crosshairs for puncture/biopsy guidance
             cx = (x1 + x2) / 2.0
             cy = (y1 + y2) / 2.0
             ch_len = max(4.0, min(12.0, min(bw, bh) * 0.18))
@@ -185,14 +193,20 @@ def annotate_image(
 
         # Optional caliper measurements below the box
         if show_calipers:
-            caliper_text = f"{bw:.0f} × {bh:.0f} px"
+            if mm_per_pixel and mm_per_pixel > 0:
+                bw_mm = bw * mm_per_pixel
+                bh_mm = bh * mm_per_pixel
+                caliper_text = f"{bw:.0f}×{bh:.0f} px ({bw_mm:.1f}×{bh_mm:.1f} mm)"
+            else:
+                caliper_text = f"{bw:.0f} × {bh:.0f} px"
+
             try:
                 c_bbox = caliper_font.getbbox(caliper_text)
                 cw = c_bbox[2] - c_bbox[0]
                 ch = c_bbox[3] - c_bbox[1]
             except AttributeError:
                 cw, ch = draw.textsize(caliper_text, font=caliper_font)
-            
+
             c_y1 = y2 + 2 if (y2 + ch + 6) <= h else y2 - ch - 4
             draw.rectangle([x1, c_y1, x1 + cw + 8, c_y1 + ch + 4], fill=(15, 23, 42))
             draw.text((x1 + 4, c_y1 + 1), caliper_text, fill=(241, 245, 249), font=caliper_font)
@@ -204,6 +218,7 @@ def crop_detections(
     original_image: Image.Image,
     result: DetectionResult,
     padding: int = 14,
+    mm_per_pixel: Optional[float] = None,
 ) -> List[Dict[str, Any]]:
     """
     Extracts individual cropped vessel patches with padding for high-magnification ROI inspection.
@@ -224,7 +239,7 @@ def crop_detections(
         aspect = round(bw / max(1.0, bh), 2)
         morphology = "Circular / Transverse" if 0.75 <= aspect <= 1.35 else "Elongated / Longitudinal"
 
-        crops.append({
+        crop_dict = {
             "index": i,
             "image": cropped_img,
             "score": score,
@@ -236,7 +251,15 @@ def crop_detections(
             "morphology": morphology,
             "crop_bbox": (cx1, cy1, cx2, cy2),
             "orig_bbox": (round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)),
-        })
+        }
+
+        if mm_per_pixel and mm_per_pixel > 0:
+            crop_dict["width_mm"] = round(bw * mm_per_pixel, 2)
+            crop_dict["height_mm"] = round(bh * mm_per_pixel, 2)
+            crop_dict["area_mm2"] = round(area * (mm_per_pixel ** 2), 2)
+            crop_dict["diameter_mm"] = round((crop_dict["width_mm"] + crop_dict["height_mm"]) / 2.0, 2)
+
+        crops.append(crop_dict)
     return crops
 
 
@@ -247,18 +270,20 @@ def to_png_bytes(image: Image.Image) -> bytes:
     return buffer.getvalue()
 
 
-def to_dataframe(result: DetectionResult) -> pd.DataFrame:
+def to_dataframe(result: DetectionResult, mm_per_pixel: Optional[float] = None) -> pd.DataFrame:
     """
     Transforms detection results into a clean tabular pandas DataFrame with clinical metrics.
     """
+    cols = [
+        "Index", "Class", "Confidence", "x_min (px)", "y_min (px)",
+        "x_max (px)", "y_max (px)", "Width (px)", "Height (px)",
+        "Area (px²)", "Aspect Ratio", "Morphology"
+    ]
+    if mm_per_pixel and mm_per_pixel > 0:
+        cols.extend(["Width (mm)", "Height (mm)", "Lumen Area (mm²)", "Diameter (mm)"])
+
     if result.count == 0:
-        return pd.DataFrame(
-            columns=[
-                "Index", "Class", "Confidence", "x_min (px)", "y_min (px)",
-                "x_max (px)", "y_max (px)", "Width (px)", "Height (px)",
-                "Area (px²)", "Aspect Ratio", "Morphology"
-            ]
-        )
+        return pd.DataFrame(columns=cols)
 
     records = []
     for i, (box, score, class_name) in enumerate(zip(result.boxes, result.scores, result.class_names), start=1):
@@ -268,7 +293,7 @@ def to_dataframe(result: DetectionResult) -> pd.DataFrame:
         area = round(bw * bh, 2)
         aspect = round(bw / max(0.1, bh), 2)
         morphology = "Transverse / Oval" if 0.70 <= aspect <= 1.40 else "Longitudinal / Elongated"
-        records.append({
+        row = {
             "Index": i,
             "Class": class_name,
             "Confidence": round(score, 4),
@@ -281,11 +306,19 @@ def to_dataframe(result: DetectionResult) -> pd.DataFrame:
             "Area (px²)": area,
             "Aspect Ratio": aspect,
             "Morphology": morphology,
-        })
+        }
+        if mm_per_pixel and mm_per_pixel > 0:
+            w_mm = round(bw * mm_per_pixel, 2)
+            h_mm = round(bh * mm_per_pixel, 2)
+            row["Width (mm)"] = w_mm
+            row["Height (mm)"] = h_mm
+            row["Lumen Area (mm²)"] = round(area * (mm_per_pixel ** 2), 2)
+            row["Diameter (mm)"] = round((w_mm + h_mm) / 2.0, 2)
+        records.append(row)
     return pd.DataFrame(records)
 
 
-def to_json_str(result: DetectionResult) -> str:
+def to_json_str(result: DetectionResult, mm_per_pixel: Optional[float] = None) -> str:
     """Serializes detection results into formatted JSON for PACS/research pipelines."""
     data = {
         "metadata": {
@@ -299,25 +332,98 @@ def to_json_str(result: DetectionResult) -> str:
             },
             "threshold": result.threshold_applied,
             "detections_count": result.count,
+            "spatial_scale_mm_per_px": mm_per_pixel if (mm_per_pixel and mm_per_pixel > 0) else None,
         },
-        "detections": [
-            {
-                "index": i + 1,
-                "class_name": class_name,
-                "label_id": label,
-                "confidence": score,
-                "bbox_xyxy": box,
-                "width": round(box[2] - box[0], 2),
-                "height": round(box[3] - box[1], 2),
-                "area_px2": round((box[2] - box[0]) * (box[3] - box[1]), 2),
-                "aspect_ratio": round((box[2] - box[0]) / max(0.1, (box[3] - box[1])), 2),
-            }
-            for i, (box, score, label, class_name) in enumerate(
-                zip(result.boxes, result.scores, result.labels, result.class_names)
-            )
-        ]
+        "detections": []
     }
+
+    for i, (box, score, label, class_name) in enumerate(
+        zip(result.boxes, result.scores, result.labels, result.class_names)
+    ):
+        bw = round(box[2] - box[0], 2)
+        bh = round(box[3] - box[1], 2)
+        area = round(bw * bh, 2)
+        aspect = round(bw / max(0.1, bh), 2)
+        item = {
+            "index": i + 1,
+            "class_name": class_name,
+            "label_id": label,
+            "confidence": score,
+            "bbox_xyxy": box,
+            "width_px": bw,
+            "height_px": bh,
+            "area_px2": area,
+            "aspect_ratio": aspect,
+        }
+        if mm_per_pixel and mm_per_pixel > 0:
+            item["calibrated_mm"] = {
+                "width_mm": round(bw * mm_per_pixel, 2),
+                "height_mm": round(bh * mm_per_pixel, 2),
+                "diameter_mm": round(((bw + bh) / 2.0) * mm_per_pixel, 2),
+                "area_mm2": round(area * (mm_per_pixel ** 2), 2),
+            }
+        data["detections"].append(item)
+
     return json.dumps(data, indent=2)
+
+
+def plot_pulsatility_waveform(
+    temporal_df: pd.DataFrame,
+    hemodynamics: Optional[Dict[str, float]] = None,
+) -> Optional[Any]:
+    """
+    Renders an interactive Plotly waveform of arterial lumen diameter dynamics across time.
+    """
+    if not HAS_PLOTLY or temporal_df.empty or "Time (s)" not in temporal_df.columns:
+        return None
+
+    valid = temporal_df[temporal_df["Detected"] == True].copy()
+    if valid.empty:
+        return None
+
+    fig = go.Figure()
+
+    # Dynamic lumen diameter waveform
+    fig.add_trace(go.Scatter(
+        x=valid["Time (s)"],
+        y=valid["Lumen Diameter (mm)"],
+        mode="lines+markers",
+        name="Lumen Diameter (mm)",
+        line=dict(color="#0284C7", width=3, shape="spline"),
+        marker=dict(size=6, color="#0369A1"),
+    ))
+
+    # Add systolic and diastolic reference bands
+    if hemodynamics and hemodynamics.get("d_sys_mm", 0) > 0:
+        d_sys = hemodynamics["d_sys_mm"]
+        d_dia = hemodynamics["d_dia_mm"]
+        fig.add_hline(
+            y=d_sys,
+            line_dash="dot",
+            line_color="#10B981",
+            annotation_text=f"Peak Systole ({d_sys:.2f} mm)",
+            annotation_position="top right",
+        )
+        fig.add_hline(
+            y=d_dia,
+            line_dash="dot",
+            line_color="#F59E0B",
+            annotation_text=f"End Diastole ({d_dia:.2f} mm)",
+            annotation_position="bottom right",
+        )
+
+    fig.update_layout(
+        title="Arterial Pulsatility & Dynamic Lumen Caliber Waveform",
+        xaxis_title="Time (seconds)",
+        yaxis_title="Lumen Caliber (mm)",
+        height=320,
+        margin=dict(l=30, r=30, t=40, b=30),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        xaxis=dict(gridcolor="#E2E8F0"),
+        yaxis=dict(gridcolor="#E2E8F0"),
+    )
+    return fig
 
 
 def generate_clinical_html_report(
@@ -325,29 +431,40 @@ def generate_clinical_html_report(
     image_size: Tuple[int, int],
     result: DetectionResult,
     checkpoint_name: str,
+    mm_per_pixel: Optional[float] = None,
 ) -> str:
     """
     Generates a sleek, printable medical diagnostic report in HTML format.
     """
     status_color = "#16A34A" if result.count > 0 else "#DC2626"
     status_text = f"{result.count} Artery Structure(s) Localized" if result.count > 0 else "No Arteries Identified"
-    
+
     rows_html = ""
     for i, (box, score) in enumerate(zip(result.boxes, result.scores), start=1):
         bw = box[2] - box[0]
         bh = box[3] - box[1]
         area = bw * bh
         aspect = bw / max(0.1, bh)
+
+        cal_str = ""
+        if mm_per_pixel and mm_per_pixel > 0:
+            bw_mm = bw * mm_per_pixel
+            bh_mm = bh * mm_per_pixel
+            area_mm2 = area * (mm_per_pixel ** 2)
+            cal_str = f"<br/><small style='color: #0284C7;'>{bw_mm:.1f} × {bh_mm:.1f} mm ({area_mm2:.1f} mm²)</small>"
+
         rows_html += f"""
         <tr>
             <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0;">#{i}</td>
             <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0; font-weight: 600; color: #0284C7;">{score*100:.1f}%</td>
             <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0;">[{box[0]:.1f}, {box[1]:.1f}, {box[2]:.1f}, {box[3]:.1f}]</td>
-            <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0;">{bw:.1f} × {bh:.1f} px</td>
+            <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0;">{bw:.1f} × {bh:.1f} px{cal_str}</td>
             <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0;">{area:.0f} px²</td>
             <td style="padding: 8px 12px; border-bottom: 1px solid #E2E8F0;">{aspect:.2f}</td>
         </tr>
         """
+
+    scale_text = f"{mm_per_pixel:.4f} mm/pixel" if (mm_per_pixel and mm_per_pixel > 0) else "Uncalibrated (Pixels Only)"
 
     html = f"""<!DOCTYPE html>
 <html>
@@ -441,6 +558,7 @@ def generate_clinical_html_report(
     <div class="meta-grid">
         <div><strong>Source Frame:</strong> {image_name}</div>
         <div><strong>Image Resolution:</strong> {image_size[0]} × {image_size[1]} px</div>
+        <div><strong>Spatial Calibration:</strong> {scale_text}</div>
         <div><strong>Model Checkpoint:</strong> {checkpoint_name}</div>
         <div><strong>Inference Latency:</strong> {result.latency_ms:.1f} ms ({result.device_used.upper()})</div>
         <div><strong>Confidence Threshold:</strong> {result.threshold_applied * 100:.0f}%</div>
