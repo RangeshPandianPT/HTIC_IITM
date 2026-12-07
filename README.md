@@ -85,62 +85,53 @@ Trained on NVIDIA RTX GPU hardware using a strict **patient-independent split** 
 ├── .gitignore                               # Production gitignore
 ├── PROJECT_DETAILED_REPORT.md               # Scientific research log
 │
-├── configs/                                 # Training & Dataset Configurations
-│   ├── dataset/
-│   │   └── htic_patient_split.yml           # COCO dataset paths & dataloader params
-│   └── model/
-│       └── dfine_hgnetv2_n_patient_split.yml # D-FINE Nano model architecture config
+├── configs/                                 # Shared Dataset Configurations
+│   └── dataset/
+│       ├── htic_patient_split.yml           # Patient-independent COCO dataset paths
+│       └── ...
 │
-├── scripts/
+├── scripts/                                 # Shared Data Preparation & Conversion
 │   ├── dataset_preparation/                 # Preprocessing & split integrity
 │   │   ├── audit_dataset.py                 # Dataset resolution & corrupted image audit
 │   │   ├── create_patient_split.py          # 70/15/15 patient split generator
 │   │   ├── verify_patient_split.py          # Verifies 0% patient leakage
 │   │   └── visualize_annotations.py         # Ground-truth bounding box visualizer
-│   │
-│   ├── annotation_conversion/               # Format converters
-│   │   ├── convert_yolo_to_coco.py          # YOLO format -> COCO JSON
-│   │   └── convert_yolo_to_coco_twoclass.py # Multi-class experimental converter
-│   │
-│   ├── training/                            # Training automation & monitors
-│   │   ├── build_jupyter_training_pipeline.py # Notebook pipeline builder
-│   │   ├── create_colab_package.py          # Cloud packaging script
-│   │   ├── generate_colab_notebook.py       # Cloud training notebook generator
-│   │   └── monitor_training.py              # Live console loss & metric tracker
-│   │
-│   ├── evaluation/                          # Verification & testing
-│   │   ├── smoke_test.py                    # Environment smoke test
-│   │   ├── smoke_test_patient_split.py      # Patient split inference check
-│   │   └── generate_inference_visualizations.py # Qualitative prediction renderer
-│   │
-│   └── reports/                             # Research reporting utilities
-│       └── generate_epoch10_pdf_report.py   # Final PDF report generator
+│   └── annotation_conversion/               # Format converters
+│       ├── convert_yolo_to_coco.py          # YOLO format -> COCO JSON
+│       └── convert_yolo_to_coco_twoclass.py # Multi-class experimental converter
 │
-├── notebooks/                               # Jupyter Research Notebooks
-│   ├── HTIC_DFINE_Patient_Split_Training_RTX4090.ipynb # Primary RTX 4090 training notebook
-│   ├── D_FINE_Training_RTX4090.ipynb        # Baseline training notebook
-│   └── DFINE_HTIC_Colab_Kaggle_Training.ipynb # Cloud training notebook
+├── models/                                  # Model-Specific Workspaces
+│   ├── dfine/                               # D-FINE Nano (HGNetv2-B0) Workspace
+│   │   ├── configs/                         # Model YAML configs
+│   │   ├── scripts/                         # Training, evaluation & report scripts
+│   │   ├── notebooks/                       # RTX 4090 & Colab/Kaggle notebooks
+│   │   ├── reports/                         # 10-epoch PDF, CSV, MD & JSON reports
+│   │   └── README.md                        # D-FINE workspace guide
+│   │
+│   └── deimv2/                              # DEIMv2 Workspace (Next Model to Train)
+│       ├── configs/                         # DEIMv2 config template for patient split
+│       ├── scripts/                         # Training & evaluation scripts
+│       ├── notebooks/                       # Research notebooks
+│       ├── outputs/                         # Checkpoints & logs (gitignored)
+│       ├── reports/                         # Benchmark metrics & reports
+│       └── README.md                        # DEIMv2 setup & training guide
 │
 ├── artery-detection-ui/                     # Interactive Streamlit Web App
 │   ├── app.py                               # UI application
 │   ├── inference.py                         # Standalone PyTorch inference engine
 │   ├── visualization.py                     # High-contrast medical annotation engine
-│   ├── test_suite.py                        # Automated unit tests (100% green)
+│   ├── test_suite.py                        # Automated unit tests
 │   ├── requirements.txt                     # UI dependencies
 │   ├── README.md                            # UI user manual
 │   └── .streamlit/
 │       └── config.toml                      # Clinical light theme configuration
 │
-├── docs/                                    # Documentation & Reports
+├── docs/                                    # Shared Documentation & Handoff Guides
 │   ├── COLAB_KAGGLE_QUICKSTART.md           # Cloud training quickstart
-│   ├── dataset_annotation_template_sample.csv # Annotation schema template
-│   └── reports/                             # Primary research artifacts
-│       ├── D-FINE_Epoch10_Patient_Split_Training_Report.pdf # Final 10-epoch PDF
-│       ├── training_log_patient_split.csv   # Comprehensive epoch-by-epoch metrics
-│       ├── training_log_patient_split.md    # Markdown formatted metrics table
-│       └── epoch10_completed.json           # Raw epoch telemetry & validator stats
+│   ├── NEW_PC_TRAINING_HANDOFF.md           # High-GPU 25-50 epoch & AI handoff guide
+│   └── dataset_annotation_template_sample.csv # Annotation schema template
 │
-└── D-FINE/                                  # Core D-FINE detector repository
+└── D-FINE/                                  # Core D-FINE detector submodule
     ├── train.py                             # Main training entry point
     ├── src/                                 # Model architecture source
     └── tools/                               # Inference & export utilities

@@ -88,6 +88,8 @@ output/
 checkpoint_history/
 D-FINE/output/
 D-FINE/weight/
+models/*/outputs/*
+!models/*/outputs/.gitkeep
 
 # --- Training Runs, Logs & TensorBoard ---
 *.log
