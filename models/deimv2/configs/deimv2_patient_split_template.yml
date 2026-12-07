@@ -1,0 +1,51 @@
+# DEIMv2 Patient-Independent Artery Detection Config Template
+# Adapt __include__ paths to match your cloned DEIMv2 repository layout.
+
+task: detection
+
+num_classes: 1
+remap_mscoco_category: False
+
+output_dir: ./models/deimv2/outputs/deimv2_patient_split
+print_freq: 50
+use_amp: True
+use_ema: True
+
+# Target 25-50 epochs on higher-VRAM GPU
+epochs: 50
+
+train_dataloader:
+  type: DataLoader
+  dataset:
+    type: CocoDetection
+    img_folder: ./images
+    ann_file: ./annotations/instances_train_patient_split.json
+    return_masks: False
+  total_batch_size: 16
+  num_workers: 4
+  shuffle: True
+  drop_last: True
+
+val_dataloader:
+  type: DataLoader
+  dataset:
+    type: CocoDetection
+    img_folder: ./images
+    ann_file: ./annotations/instances_val_patient_split.json
+    return_masks: False
+  total_batch_size: 16
+  num_workers: 4
+  shuffle: False
+  drop_last: False
+
+test_dataloader:
+  type: DataLoader
+  dataset:
+    type: CocoDetection
+    img_folder: ./images
+    ann_file: ./annotations/instances_test_patient_split.json
+    return_masks: False
+  total_batch_size: 16
+  num_workers: 4
+  shuffle: False
+  drop_last: False

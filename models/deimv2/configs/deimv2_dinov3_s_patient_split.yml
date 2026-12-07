@@ -1,0 +1,28 @@
+# DEIMv2 (DINOv3-S) Patient-Independent Artery Detection Configuration
+# Designed for high-VRAM GPUs (12 GB - 24+ GB) targeting 25-50 epochs.
+# Copied into DEIMv2/configs/deimv2/ by models/deimv2/scripts/setup_deimv2.py.
+
+__include__: [
+  './deimv2_dinov3_s_coco.yml',
+  '../dataset/htic_patient_split_dataset.yml',
+]
+
+output_dir: ../outputs/deimv2_dinov3_s_patient_split
+print_freq: 50
+
+num_classes: 1
+remap_mscoco_category: False
+
+epochs: 50
+use_amp: True
+use_ema: True
+
+train_dataloader:
+  total_batch_size: 16
+  num_workers: 4
+  collate_fn:
+    stop_epoch: 45
+
+val_dataloader:
+  total_batch_size: 16
+  num_workers: 4
