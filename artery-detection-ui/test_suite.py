@@ -218,7 +218,7 @@ if __name__ == "__main__":
     test_missing_checkpoint_handling()
     test_model_inference_and_clipping()
     test_zero_detections_handling()
-    test_clinical_features_and_roi_crops()
+    test_clinical_features_and_roi_crops()  
     test_spatial_calibration_and_caliber()
     test_cine_loop_tracking_and_hemodynamics()
     print("==================================================")

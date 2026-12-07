@@ -99,15 +99,16 @@ class TestYamlConfigurationSyntax(unittest.TestCase):
                     self.assertIsInstance(content, dict, f"Failed to parse {fname} as YAML dictionary")
 
     def test_model_configs_valid_yaml(self):
-        """Verify all configs in configs/model parse without YAML errors."""
-        model_cfg_dir = os.path.join(WORKSPACE_ROOT, "configs", "model")
-        self.assertTrue(os.path.isdir(model_cfg_dir), f"Directory missing: {model_cfg_dir}")
-        for fname in os.listdir(model_cfg_dir):
-            if fname.endswith(".yml") or fname.endswith(".yaml"):
-                fpath = os.path.join(model_cfg_dir, fname)
-                with open(fpath, "r", encoding="utf-8") as f:
-                    content = yaml.safe_load(f)
-                    self.assertIsInstance(content, dict, f"Failed to parse {fname} as YAML dictionary")
+        """Verify all configs in models/*/configs parse without YAML errors."""
+        for model_name in ("dfine", "deimv2"):
+            model_cfg_dir = os.path.join(WORKSPACE_ROOT, "models", model_name, "configs")
+            self.assertTrue(os.path.isdir(model_cfg_dir), f"Directory missing: {model_cfg_dir}")
+            for fname in os.listdir(model_cfg_dir):
+                if fname.endswith(".yml") or fname.endswith(".yaml"):
+                    fpath = os.path.join(model_cfg_dir, fname)
+                    with open(fpath, "r", encoding="utf-8") as f:
+                        content = yaml.safe_load(f)
+                        self.assertIsInstance(content, dict, f"Failed to parse {fname} as YAML dictionary")
 
 
 if __name__ == "__main__":
