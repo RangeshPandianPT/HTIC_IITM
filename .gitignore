@@ -1,5 +1,5 @@
 # ==============================================================================
-# D-FINE Artery Detection - Production .gitignore
+# HTIC Artery Detection - Production .gitignore
 # ==============================================================================
 
 # --- Python & Bytecode ---
@@ -29,6 +29,7 @@ MANIFEST
 # --- Virtual Environments & Environment Files ---
 .venv/
 venv/
+venv_*/
 ENV/
 env/
 env.bak/
@@ -53,13 +54,14 @@ desktop.ini
 .ipynb_checkpoints/
 *-checkpoint.ipynb
 
-# --- Large Datasets & Archives (Strictly Excluded) ---
-# Raw medical ultrasound images and private labels must never be committed to Git
+# --- Private Medical Datasets & Archives (Strictly Excluded) ---
+# Raw medical ultrasound images, patient labels, and edge-case cohorts must never be committed
 images/
 txt_labels/
 json_labels/
 xml_labels/
 annotations/
+Edge Case Data/
 *.zip
 *.tar
 *.tar.gz
@@ -70,44 +72,53 @@ images.zip
 txt_labels.zip
 htic_coco_dataset.zip
 
-# Retain dataset template and documentation in docs/
-!docs/dataset_annotation_template_sample.csv
-
-# --- Model Checkpoints, Weights & Large Artifacts ---
-# PyTorch weights (>50MB) exceed GitHub limits; distribute via releases/drive
+# --- Model Checkpoints, Weights & Large Artifacts (>50MB) ---
 *.pth
 *.pt
+*.safetensors
 *.ckpt
 *.bin
 *.onnx
 *.engine
 *.tflite
+*.h5
 weight/
 Output/
 output/
 checkpoint_history/
 D-FINE/output/
 D-FINE/weight/
+models/*/output/
+models/*/pretrained/
 models/*/outputs/*
+models/*/checkpoints/*
+models/*/weights/*
+models/*/logs/*
+models/*/datasets/*
 !models/*/outputs/.gitkeep
+!models/*/checkpoints/.gitkeep
+!models/*/weights/.gitkeep
+!models/*/logs/.gitkeep
+!models/*/datasets/.gitkeep
+
+# --- Cloned Upstream Third-Party Repos Inside models/ ---
+models/*/DEIMv2/
+models/*/TinyFormer/
 
 # --- Training Runs, Logs & TensorBoard ---
 *.log
 runs/
 wandb/
 .tensorboard/
+.keras/
+.mpl/
 
 # --- Quarantine & Cleanup Review Folder ---
 _cleanup_review/
 
-# --- Safe Inclusions (Explicitly Tracked) ---
-# Ensure essential configs, reports, notebooks, scripts, and tests remain tracked
+# --- Safe Inclusions ---
 !configs/
 !scripts/
-!notebooks/
-!docs/
-!docs/reports/*.pdf
-!docs/reports/*.csv
-!docs/reports/*.md
+!models/
 !artery-detection-ui/
 !tests/
