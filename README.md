@@ -105,16 +105,27 @@ Trained on NVIDIA RTX GPU hardware using a strict **patient-independent split** 
 │   │   ├── configs/                         # Model YAML configs
 │   │   ├── scripts/                         # Training, evaluation & report scripts
 │   │   ├── notebooks/                       # RTX 4090 & Colab/Kaggle notebooks
-│   │   ├── reports/                         # 10-epoch PDF, CSV, MD & JSON reports
+│   │   ├── reports/                         # 10-epoch PDF, CSV & JSON reports
 │   │   └── README.md                        # D-FINE workspace guide
 │   │
-│   └── deimv2/                              # DEIMv2 Workspace (Next Model to Train)
-│       ├── configs/                         # DEIMv2 config template for patient split
-│       ├── scripts/                         # Training & evaluation scripts
-│       ├── notebooks/                       # Research notebooks
-│       ├── outputs/                         # Checkpoints & logs (gitignored)
-│       ├── reports/                         # Benchmark metrics & reports
-│       └── README.md                        # DEIMv2 setup & training guide
+│   ├── deimv2/                              # DEIMv2 (DINOv3-S) Workspace
+│   │   ├── configs/                         # DEIMv2 patient-split configs
+│   │   ├── scripts/                         # Setup & training launcher scripts
+│   │   ├── notebooks/                       # Research notebooks
+│   │   ├── outputs/                         # Checkpoints & logs (gitignored)
+│   │   ├── reports/                         # Benchmark metrics & reports
+│   │   └── README.md                        # DEIMv2 setup & training guide
+│   │
+│   ├── lwdetr/                              # LW-DETR Medium Workspace
+│   │   ├── train.py                         # Training & evaluation script
+│   │   ├── output/                          # Checkpoints & HF export (gitignored)
+│   │   └── README.md                        # LW-DETR benchmark & deployment guide
+│   │
+│   └── TinyFormer_S_PBM/                    # TinyFormer-S-PBM Workspace
+│       ├── configs/                         # Training & dataset YAML configs
+│       ├── src/                             # Modular dataset, model, trainer, eval & inference
+│       ├── scripts/                         # Train, evaluate, live video & ONNX export
+│       └── README.md                        # TinyFormer-S-PBM guide
 │
 ├── artery-detection-ui/                     # Interactive Streamlit Web App
 │   ├── app.py                               # UI application

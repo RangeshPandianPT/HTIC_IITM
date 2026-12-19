@@ -69,3 +69,4 @@ python models/deimv2/scripts/train_deimv2.py --variant dinov3_s --test-only -r m
 
 ## 📊 Benchmark Target (vs. D-FINE Nano 10-Epoch Baseline)
 Record your DEIMv2 validation/test metrics in `models/deimv2/reports/` to compare directly against **D-FINE Nano** (`70.97%` Val mAP@50:95, `87.00%` Val mAP@50, `97.73%` Recall).
+  
