@@ -1,0 +1,32 @@
+# Configurable Dataset Paths for TinyFormer-S-PBM Ultrasound Artery Detection
+# Change `dataset_root` (or individual paths) for your RTX 4090 workstation without editing Python code.
+
+dataset_root: ../..
+
+paths:
+  images_dir: ../../images
+  txt_labels_dir: ../../txt_labels
+  annotations_dir: ../../annotations
+
+  # Existing strict patient-independent COCO JSON splits (0% subject leakage)
+  train_coco_json: ../../annotations/instances_train_patient_split.json
+  val_coco_json: ../../annotations/instances_val_patient_split.json
+  test_coco_json: ../../annotations/instances_test_patient_split.json
+
+  # Generated validation report & optional TinyFormer-ready COCO manifests
+  prepared_dir: ./datasets
+  validation_report_json: ./datasets/dataset_validation_report.json
+  validation_report_md: ./datasets/dataset_validation_report.md
+
+schema:
+  format: yolo_txt_and_coco_json
+  num_classes: 1
+  class_names:
+    - artery
+  category_id_start: 0
+  # Filename regex used to extract subject_id for patient-level leakage checks
+  subject_regex: "^([^_]+)_([^_]+)_(.*?)_Lid_(\\d+)_Gid_(\\d+)$"
+  expected_splits:
+    - train
+    - val
+    - test

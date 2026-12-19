@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Large model weights, checkpoints, and outputs
+weights/*.pth
+weights/*.pt
+weights/*.onnx
+checkpoints/*.pth
+checkpoints/*.pt
+outputs/*
+logs/*
+datasets/*
+
+# Keep directory placeholders
+!weights/.gitkeep
+!checkpoints/.gitkeep
+!outputs/.gitkeep
+!logs/.gitkeep
+!datasets/.gitkeep
+
+# Optional cloned TinyFormer repo (if vendored separately)
+TinyFormer/

@@ -1,0 +1,66 @@
+# TinyFormer-S-PBM Training Configuration for RTX 4090 (24 GB VRAM)
+# Official source: https://github.com/mmpmmpmmpjosh/TinyFormer (rev 9075d9f)
+# Official architecture config: configs/tinyformer/tinyformer_dinov3_s_coco_pbm.yml
+
+official_repo:
+  url: https://github.com/mmpmmpmmpjosh/TinyFormer.git
+  revision: 9075d9f
+  repo_dir: ./TinyFormer
+  base_config: configs/tinyformer/tinyformer_dinov3_s_coco_pbm.yml
+
+model:
+  name: TinyFormer-S-PBM
+  backbone: DINOv3SSAs_4Scale
+  backbone_variant: vit_tiny
+  embed_dim: 192
+  encoder: HybridEncoder_4Scale
+  decoder: DEIMTransformer
+  num_classes: 1
+  pretrained: true
+  backbone_weights_path: ./weights/vitt_distill.pt
+  pretrained_coco_checkpoint: ./weights/tinyformer_dinov3_s_coco_pbm.pth
+
+training:
+  epochs: 150
+  batch_size: 16
+  workers: 8
+  optimizer: AdamW
+  learning_rate: 0.0005          # Official TinyFormer-S-PBM decoder/encoder LR (backbone LR = 0.000025)
+  backbone_learning_rate: 0.000025
+  weight_decay: 0.0001
+  mixed_precision: true
+  gradient_clipping: 0.1
+  gradient_accumulation_steps: 1
+  seed: 42
+  early_stopping_patience: 0     # Set > 0 (e.g. 20) to enable early stopping
+
+scheduler:
+  type: flatcosine               # Official TinyFormer scheduler
+  warmup_iter: 2000
+  flat_epoch: 75
+  no_aug_epoch: 12
+  lr_gamma: 0.5
+  min_lr: 0.000001
+
+dataset:
+  config_path: ./configs/dataset_config.yaml
+  image_size: 640
+  num_classes: 1
+  class_names:
+    - artery
+
+checkpoint:
+  dir: ./checkpoints
+  save_best: true
+  save_last: true
+  save_every: 10
+
+logging:
+  logs_dir: ./logs
+  outputs_dir: ./outputs
+  tensorboard: true
+  print_freq: 50
+
+evaluation:
+  iou_threshold: 0.50
+  confidence_threshold: 0.25
